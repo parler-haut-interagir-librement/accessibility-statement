@@ -75,11 +75,13 @@ final class StatementTest extends TestCase
             new Enforcement(LocalizedText::of('Complain.'), LocalizedText::of('The ombudsman'), 'https://example.org/'),
             new Evaluation(new DateTimeImmutable('2026-11-01T00:00:00+00:00'), EvaluationMethod::Automated, 12, '/report'),
             'Example Org',
+            new DateTimeImmutable('2026-11-08T10:00:00-05:00'),
         );
 
         self::assertSame([
             'version' => 2,
             'published_at' => '2026-11-08T10:00:00-05:00',
+            'reviewed_at' => '2026-11-08T10:00:00-05:00',
             'standard' => 'wcag-2.1',
             'level' => 'A',
             'status' => 'non-conformant',
@@ -128,7 +130,7 @@ final class StatementTest extends TestCase
     }
 
     /**
-     * @param array{version?: int, status?: ConformanceStatus, nonConformities?: list<NonConformity>, alternatives?: list<LocalizedText>, evaluation?: Evaluation, entity?: string} $arguments
+     * @param array{version?: int, status?: ConformanceStatus, nonConformities?: list<NonConformity>, alternatives?: list<LocalizedText>, evaluation?: Evaluation, entity?: string, reviewedAt?: DateTimeImmutable} $arguments
      */
     #[DataProvider('invalidStatements')]
     public function testAnIncoherentStatementIsRefused(array $arguments, string $reason, string $message): void
@@ -150,7 +152,7 @@ final class StatementTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array{version?: int, status?: ConformanceStatus, nonConformities?: list<NonConformity>, alternatives?: list<LocalizedText>, evaluation?: Evaluation, entity?: string}, string, string}>
+     * @return iterable<string, array{array{version?: int, status?: ConformanceStatus, nonConformities?: list<NonConformity>, alternatives?: list<LocalizedText>, evaluation?: Evaluation, entity?: string, reviewedAt?: DateTimeImmutable}, string, string}>
      */
     public static function invalidStatements(): iterable
     {
@@ -164,6 +166,7 @@ final class StatementTest extends TestCase
         yield 'partial without one' => [['status' => ConformanceStatus::Partial], 'status', 'A statement that lists no criterion not met claims full conformance.'];
         yield 'non-conformant without one' => [['status' => ConformanceStatus::NonConformant, 'nonConformities' => [new NonConformity(SuccessCriterion::Keyboard, NonConformityReason::OutOfScope)]], 'status', 'A statement that lists no criterion not met claims full conformance.'];
         yield 'evaluated after its publication' => [['evaluation' => new Evaluation(new DateTimeImmutable('2026-11-08T00:00:01'))], 'evaluation_date', 'The last evaluation comes before the publication of the statement.'];
+        yield 'reviewed before its publication' => [['reviewedAt' => new DateTimeImmutable('2026-11-07T23:59:59')], 'review_date', 'A version is reviewed after its publication.'];
         yield 'a blank entity' => [['entity' => '  '], 'entity', 'The organisation is named in 1 to 200 characters.'];
         yield 'too long an entity' => [['entity' => str_repeat('é', Statement::MAX_ENTITY_LENGTH + 1)], 'entity', 'The organisation is named in 1 to 200 characters.'];
     }
@@ -184,6 +187,49 @@ final class StatementTest extends TestCase
         );
 
         self::assertCount(Statement::MAX_NON_CONFORMITIES, $statement->nonConformities);
+    }
+
+    public function testAReviewAfterThePublicationKeepsEverythingElse(): void
+    {
+        $statement = new Statement(
+            2,
+            new DateTimeImmutable('2026-11-08T10:00:00-05:00'),
+            new ConformanceTarget(Standard::Wcag21, ConformanceLevel::A),
+            ConformanceStatus::NonConformant,
+            new FeedbackContact('a11y@example.com', '+1 514 555 0100', '/contact', LocalizedText::of('1 Main St.'), 5),
+            [new NonConformity(SuccessCriterion::NonTextContent, NonConformityReason::DisproportionateBurden, LocalizedText::of('Old maps.'))],
+            [LocalizedText::of('A printed copy.')],
+            LocalizedText::of('The site.'),
+            new Enforcement(LocalizedText::of('Complain.')),
+            new Evaluation(new DateTimeImmutable('2026-11-01T00:00:00+00:00')),
+            'Example Org',
+        );
+        $reviewed = $statement->reviewedOn(new DateTimeImmutable('2026-12-01T00:00:00+00:00'));
+
+        self::assertEquals(['reviewed_at' => '2026-12-01T00:00:00+00:00'] + $statement->toArray(), $reviewed->toArray());
+        self::assertNull($statement->reviewedAt, 'the version reviewed is left as it was');
+        self::assertSame('2026-12-02T00:00:00+00:00', $reviewed->reviewedOn(new DateTimeImmutable('2026-12-02T00:00:00+00:00'))->reviewedAt?->format(\DATE_ATOM));
+        self::assertSame('2026-12-01T00:00:00+00:00', $reviewed->reviewedOn(new DateTimeImmutable('2026-12-01T00:00:00+00:00'))->reviewedAt?->format(\DATE_ATOM), 'the same moment again');
+    }
+
+    public function testAReviewBeforeThePublicationOrTheLastReviewIsRefused(): void
+    {
+        try {
+            $this->full()->reviewedOn(new DateTimeImmutable('2026-11-07T23:59:59+00:00'));
+            self::fail('A review before the publication was accepted.');
+        } catch (InvalidStatement $invalidStatement) {
+            self::assertSame('review_date', $invalidStatement->reason);
+        }
+
+        $reviewed = $this->full()->reviewedOn(new DateTimeImmutable('2026-12-01T00:00:00+00:00'));
+
+        try {
+            $reviewed->reviewedOn(new DateTimeImmutable('2026-11-30T23:59:59+00:00'));
+            self::fail('A review before the last one was accepted.');
+        } catch (InvalidStatement $invalidStatement) {
+            self::assertSame('review_order', $invalidStatement->reason);
+            self::assertSame('A review comes after the one already recorded.', $invalidStatement->getMessage());
+        }
     }
 
     /**

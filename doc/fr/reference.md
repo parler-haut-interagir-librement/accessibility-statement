@@ -1,13 +1,14 @@
-<!-- phil-dev source-sha256=6d82158e90bc97d89e53304c275636aa8805a081712e0d61c00431420432a425 -->
+<!-- phil-dev source-sha256=8191d2ed379bffcd869965d2cef4c336393dfa370ed9c651f8ebdb916274dde2 -->
 # Référence
 
 | Type | Rôle |
 |---|---|
-| `Statement` | Une version d'une déclaration : cible, état, rétroaction, non-conformités, solutions de rechange, portée, recours, évaluation, organisation ; `blocking()`, `withReason()`, `lastEvaluatedAt()`, `toArray()`. |
-| `StatementReader` | Lit une déclaration à partir de données simples ou de JSON, chaque clé vérifiée. |
+| `Statement` | Une version d'une déclaration : cible, état, rétroaction, non-conformités, solutions de rechange, portée, recours, évaluation, organisation, dernière revue ; `blocking()`, `withReason()`, `reviewedOn()`, `lastEvaluatedAt()`, `toArray()`. |
+| `StatementReader` | Lit une déclaration à partir de données simples ou de JSON, chaque clé vérifiée ; `moment()` lit un moment tel qu'une déclaration l'écrit. |
 | `StatementGenerator` | Écrit la version suivante à partir de la version actuelle et d'un audit. |
-| `ConformanceTarget` | Une version de WCAG et un niveau ; `covers()`, `criteria()`, `describe()`. |
-| `Standard` | `Wcag20`, `Wcag21`, `Wcag22` ; `title()`, `url()`, `includes()`. |
+| `ConformanceTarget` | Une version de WCAG, un niveau et le cadre qui les impose ; `covers()`, `criteria()`, `describe()`, `meets()`. |
+| `Standard` | `Wcag20`, `Wcag21`, `Wcag22` ; `title()`, `url()`, `includes()`, `isAtLeast()`. |
+| `Framework` | `En301549V321`, `En301549V411`, `CanAscEn301549`, `Sgqri008` ; `title()`, `url($locale)`, `language($locale)`, `requiredTarget()`. |
 | `ConformanceStatus` | `Full`, `Partial`, `NonConformant` ; `derive()`. |
 | `NonConformity` | Un critère de succès non respecté, avec sa raison, sa description, sa solution de rechange, sa date de correction, ses occurrences et son origine ; `failedCriteria()`. |
 | `NonConformityReason` | `NonCompliance`, `DisproportionateBurden`, `OutOfScope` ; `countsAgainstConformance()`. |
