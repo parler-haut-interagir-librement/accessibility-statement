@@ -6,6 +6,16 @@ All notable changes to `phil/accessibility-statement` will be documented in this
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.1.4-alpha - 2026-12-16
+
+### Changed
+
+- Requires `phil/url` 0.2, the minor version published on 2026-12-15, and no earlier one.
+
+### Security
+
+- Requires `phil/email-address` 0.1.1-alpha, its latest security release; earlier versions are no longer accepted.
+
 ## 0.1.3-alpha - 2026-12-11
 
 ### Added
